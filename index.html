@@ -1,0 +1,2748 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Weave Glass Beehives – The Lost Pollinator</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap');
+
+    :root {
+      --bg-deep: #03171d;
+      --panel-bg: rgba(5, 29, 36, 0.78);
+      --panel-border: rgba(110, 243, 255, 0.32);
+      --cyan-glow: #58f3ff;
+      --cyan-soft: #9bf9ff;
+      --gold-main: #ffd15c;
+      --gold-bright: #ffe994;
+      --gold-deep: #e89b1e;
+      --emerald: #2ee6a6;
+      --coral: #ff6b7d;
+      --text-main: #eefcff;
+      --text-muted: #9ed4dc;
+      --font-display: 'Fredoka', 'Trebuchet MS', 'Segoe UI', system-ui, sans-serif;
+      --font-body: 'Nunito', 'Segoe UI', system-ui, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 35%, #09353f 0%, #041d24 55%, #020e13 100%);
+      font-family: var(--font-body);
+      color: var(--text-main);
+    }
+
+    .app-shell {
+      width: 100%;
+      height: 100dvh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: clamp(6px, 1.5vw, 18px);
+      position: relative;
+    }
+
+    .game-stage {
+      position: relative;
+      width: 100%;
+      max-width: min(1280px, calc((100dvh - 24px) * 16 / 9));
+      aspect-ratio: 16 / 9;
+      border-radius: 22px;
+      overflow: hidden;
+      background: #041b22;
+      box-shadow:
+        0 24px 70px rgba(0, 0, 0, 0.72),
+        0 0 0 1.5px rgba(102, 245, 255, 0.25),
+        0 0 42px rgba(56, 224, 245, 0.14);
+    }
+
+    canvas#gameCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Arcade HUD */
+    .hud {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      padding: clamp(8px, 1.4vw, 16px) clamp(10px, 1.8vw, 22px);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      pointer-events: none;
+      z-index: 10;
+      opacity: 0;
+      transform: translateY(-10px);
+      transition: opacity 0.35s ease, transform 0.35s ease;
+    }
+
+    .hud.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: clamp(6px, 1vw, 12px);
+      pointer-events: auto;
+    }
+
+    .hud-pill {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: linear-gradient(180deg, rgba(8, 40, 49, 0.82), rgba(4, 23, 29, 0.86));
+      border: 1px solid rgba(98, 242, 255, 0.3);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.14),
+        0 6px 18px rgba(0, 0, 0, 0.38);
+      backdrop-filter: blur(8px);
+      border-radius: 999px;
+      padding: clamp(5px, 0.7vw, 8px) clamp(10px, 1.3vw, 16px);
+      min-height: clamp(32px, 3.6vw, 44px);
+    }
+
+    .hud-label {
+      font-size: clamp(9px, 0.9vw, 11px);
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--text-muted);
+      font-weight: 800;
+      line-height: 1;
+    }
+
+    .hud-value {
+      font-family: var(--font-display);
+      font-size: clamp(14px, 1.65vw, 21px);
+      font-weight: 700;
+      line-height: 1;
+      color: var(--gold-bright);
+      text-shadow: 0 0 12px rgba(255, 209, 92, 0.45);
+      transition: transform 0.16s ease;
+    }
+
+    .hud-value.bump {
+      transform: scale(1.22);
+      color: #fff6c9;
+    }
+
+    .level-pill {
+      border-color: rgba(255, 214, 102, 0.4);
+    }
+
+    .level-badge {
+      font-family: var(--font-display);
+      font-size: clamp(12px, 1.35vw, 17px);
+      font-weight: 700;
+      color: var(--cyan-soft);
+      letter-spacing: 0.03em;
+    }
+
+    .lives-container {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .life-icon {
+      width: clamp(16px, 1.9vw, 24px);
+      height: clamp(16px, 1.9vw, 24px);
+      transition: transform 0.25s ease, opacity 0.25s ease, filter 0.25s ease;
+      filter: drop-shadow(0 0 6px rgba(255, 209, 92, 0.65));
+    }
+
+    .life-icon.lost {
+      opacity: 0.22;
+      filter: grayscale(1);
+      transform: scale(0.82);
+    }
+
+    /* Journey progress bar */
+    .progress-pill {
+      flex: 1;
+      max-width: 280px;
+      min-width: 110px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      padding: clamp(5px, 0.65vw, 8px) clamp(12px, 1.3vw, 16px);
+    }
+
+    .progress-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      width: 100%;
+    }
+
+    .progress-track {
+      position: relative;
+      width: 100%;
+      height: 7px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.1);
+      overflow: visible;
+      border: 1px solid rgba(102, 244, 255, 0.22);
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #3ef2ff, #ffd561);
+      box-shadow: 0 0 10px rgba(96, 245, 255, 0.6);
+      transition: width 0.1s linear;
+    }
+
+    .progress-bee {
+      position: absolute;
+      top: 50%;
+      left: 0%;
+      transform: translate(-50%, -50%);
+      font-size: clamp(11px, 1.2vw, 15px);
+      filter: drop-shadow(0 0 6px rgba(255, 215, 92, 0.8));
+      pointer-events: none;
+    }
+
+    .hud-btn {
+      width: clamp(32px, 3.6vw, 42px);
+      height: clamp(32px, 3.6vw, 42px);
+      border-radius: 50%;
+      border: 1px solid rgba(106, 244, 255, 0.36);
+      background: linear-gradient(180deg, rgba(10, 46, 56, 0.88), rgba(5, 26, 33, 0.92));
+      color: var(--text-main);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.38);
+      transition: transform 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .hud-btn:hover {
+      transform: translateY(-1px) scale(1.06);
+      border-color: var(--cyan-glow);
+      background: rgba(16, 68, 82, 0.94);
+    }
+
+    .hud-btn:active {
+      transform: scale(0.95);
+    }
+
+    .hud-btn svg {
+      width: 52%;
+      height: 52%;
+      fill: currentColor;
+    }
+
+    /* Overlay Screens */
+    .overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: clamp(12px, 2.5vw, 28px);
+      background: radial-gradient(circle at center, rgba(4, 24, 31, 0.42), rgba(2, 13, 18, 0.72));
+      backdrop-filter: blur(5px);
+      z-index: 20;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.32s ease;
+    }
+
+    .overlay.active {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .card {
+      position: relative;
+      width: min(680px, 94%);
+      background: linear-gradient(165deg, rgba(8, 43, 52, 0.9), rgba(4, 22, 29, 0.94));
+      border: 1.5px solid rgba(104, 245, 255, 0.38);
+      border-radius: 26px;
+      padding: clamp(18px, 3vw, 34px) clamp(18px, 3.5vw, 38px);
+      text-align: center;
+      box-shadow:
+        0 25px 60px rgba(0, 0, 0, 0.65),
+        inset 0 1px 0 rgba(255, 255, 255, 0.18),
+        0 0 38px rgba(72, 238, 255, 0.16);
+      transform: translateY(14px) scale(0.97);
+      transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+      overflow: hidden;
+    }
+
+    .overlay.active .card {
+      transform: translateY(0) scale(1);
+    }
+
+    .card::before {
+      content: "";
+      position: absolute;
+      inset: -1px;
+      border-radius: 26px;
+      padding: 1.5px;
+      background: linear-gradient(135deg, rgba(114, 247, 255, 0.5), rgba(255, 214, 92, 0.45), rgba(46, 230, 166, 0.35));
+      -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+      -webkit-mask-composite: xor;
+      mask-composite: exclude;
+      pointer-events: none;
+    }
+
+    .start-card {
+      width: min(760px, 95%);
+      display: grid;
+      grid-template-columns: 200px 1fr;
+      align-items: center;
+      gap: clamp(12px, 2.5vw, 28px);
+      text-align: left;
+    }
+
+    .hero-bee-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+
+    .hero-bee-halo {
+      position: absolute;
+      width: 170px;
+      height: 170px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(255, 214, 92, 0.28) 0%, rgba(88, 243, 255, 0.14) 52%, transparent 72%);
+      animation: pulseGlow 3s ease-in-out infinite;
+      pointer-events: none;
+    }
+
+    canvas#heroBeeCanvas {
+      width: 190px;
+      height: 190px;
+      position: relative;
+      z-index: 1;
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: clamp(10px, 1.05vw, 12px);
+      font-weight: 800;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--cyan-soft);
+      background: rgba(88, 243, 255, 0.1);
+      border: 1px solid rgba(88, 243, 255, 0.28);
+      border-radius: 999px;
+      padding: 4px 12px;
+      margin-bottom: 10px;
+    }
+
+    h1.game-title {
+      font-family: var(--font-display);
+      font-size: clamp(24px, 3.6vw, 42px);
+      line-height: 1.08;
+      font-weight: 700;
+      background: linear-gradient(180deg, #fff8dc 0%, #ffd564 52%, #ffaa2b 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 3px 12px rgba(255, 198, 66, 0.3));
+      margin-bottom: 4px;
+    }
+
+    .game-subtitle {
+      font-family: var(--font-display);
+      font-size: clamp(14px, 1.8vw, 21px);
+      color: var(--cyan-soft);
+      margin-bottom: 12px;
+      letter-spacing: 0.03em;
+    }
+
+    .desc-text {
+      font-size: clamp(12px, 1.3vw, 15px);
+      line-height: 1.5;
+      color: #ccebf0;
+      margin-bottom: 16px;
+    }
+
+    .controls-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 18px;
+    }
+
+    .key-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: clamp(11px, 1.1vw, 13px);
+      color: #dffaff;
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(110, 243, 255, 0.24);
+      border-radius: 10px;
+      padding: 5px 10px;
+    }
+
+    .kbd {
+      font-family: var(--font-display);
+      font-size: 0.92em;
+      background: rgba(88, 243, 255, 0.16);
+      border: 1px solid rgba(88, 243, 255, 0.4);
+      border-radius: 6px;
+      padding: 1px 6px;
+      color: var(--cyan-soft);
+    }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .start-card .btn-row {
+      justify-content: flex-start;
+    }
+
+    .card:not(.start-card) .btn-row {
+      justify-content: center;
+    }
+
+    .btn {
+      font-family: var(--font-display);
+      font-size: clamp(14px, 1.55vw, 18px);
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      border: none;
+      border-radius: 999px;
+      padding: clamp(10px, 1.2vw, 13px) clamp(20px, 2.5vw, 30px);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: transform 0.16s ease, box-shadow 0.16s ease, filter 0.16s ease;
+    }
+
+    .btn-primary {
+      color: #2c1800;
+      background: linear-gradient(180deg, #ffe788 0%, #ffbe3b 100%);
+      box-shadow:
+        0 8px 22px rgba(255, 184, 46, 0.4),
+        inset 0 2px 0 rgba(255, 255, 255, 0.65);
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-2px) scale(1.03);
+      box-shadow:
+        0 12px 28px rgba(255, 195, 62, 0.55),
+        inset 0 2px 0 rgba(255, 255, 255, 0.75);
+    }
+
+    .btn-secondary {
+      color: var(--text-main);
+      background: rgba(16, 68, 82, 0.72);
+      border: 1.5px solid rgba(98, 242, 255, 0.42);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+    }
+
+    .btn-secondary:hover {
+      transform: translateY(-2px);
+      background: rgba(24, 92, 108, 0.85);
+      border-color: var(--cyan-glow);
+    }
+
+    .btn:active {
+      transform: translateY(0) scale(0.97);
+    }
+
+    .high-score-badge {
+      font-family: var(--font-display);
+      font-size: clamp(12px, 1.2vw, 14px);
+      color: var(--gold-bright);
+      background: rgba(255, 209, 92, 0.12);
+      border: 1px solid rgba(255, 209, 92, 0.35);
+      border-radius: 999px;
+      padding: 6px 14px;
+    }
+
+    .modal-title {
+      font-family: var(--font-display);
+      font-size: clamp(24px, 3.2vw, 38px);
+      margin-bottom: 8px;
+      background: linear-gradient(180deg, #ffffff 0%, #8ff8ff 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .modal-title.gold {
+      background: linear-gradient(180deg, #fff9d8 0%, #ffd052 60%, #f59c1a 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .modal-title.coral {
+      background: linear-gradient(180deg, #ffe5e9 0%, #ff7f92 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin: 18px 0 22px;
+    }
+
+    .stat-box {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(104, 245, 255, 0.22);
+      border-radius: 16px;
+      padding: 10px 8px;
+    }
+
+    .stat-label {
+      font-size: clamp(10px, 1vw, 12px);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+
+    .stat-val {
+      font-family: var(--font-display);
+      font-size: clamp(18px, 2.2vw, 26px);
+      color: var(--gold-bright);
+    }
+
+    /* Level Banner Toast */
+    .level-banner {
+      position: absolute;
+      top: 20%;
+      left: 50%;
+      transform: translate(-50%, -20px) scale(0.92);
+      background: linear-gradient(90deg, rgba(5, 32, 39, 0), rgba(6, 39, 48, 0.88) 20%, rgba(6, 39, 48, 0.88) 80%, rgba(5, 32, 39, 0));
+      border-top: 1px solid rgba(106, 245, 255, 0.45);
+      border-bottom: 1px solid rgba(255, 214, 92, 0.45);
+      padding: 12px 48px;
+      text-align: center;
+      pointer-events: none;
+      opacity: 0;
+      z-index: 15;
+      transition: opacity 0.4s ease, transform 0.4s ease;
+    }
+
+    .level-banner.show {
+      opacity: 1;
+      transform: translate(-50%, 0) scale(1);
+    }
+
+    .level-banner-kicker {
+      font-size: clamp(11px, 1.1vw, 13px);
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: var(--cyan-soft);
+      font-weight: 800;
+    }
+
+    .level-banner-name {
+      font-family: var(--font-display);
+      font-size: clamp(22px, 2.8vw, 34px);
+      color: var(--gold-bright);
+      text-shadow: 0 0 18px rgba(255, 208, 86, 0.5);
+    }
+
+    .level-banner-sub {
+      font-size: clamp(12px, 1.2vw, 14px);
+      color: #d6f5f9;
+    }
+
+    /* Touch Controls for mobile/tablet */
+    .touch-pad {
+      position: absolute;
+      bottom: 14px;
+      left: 14px;
+      display: none;
+      grid-template-columns: repeat(3, 44px);
+      grid-template-rows: repeat(3, 44px);
+      gap: 4px;
+      z-index: 14;
+      opacity: 0.78;
+    }
+
+    .touch-btn {
+      border-radius: 12px;
+      border: 1px solid rgba(104, 245, 255, 0.4);
+      background: rgba(6, 35, 44, 0.7);
+      color: #e9fcff;
+      font-size: 18px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      touch-action: none;
+    }
+
+    .touch-btn:active {
+      background: rgba(88, 243, 255, 0.35);
+    }
+
+    @media (pointer: coarse), (max-width: 760px) {
+      .touch-pad.active {
+        display: grid;
+      }
+    }
+
+    @media (max-width: 680px) {
+      .start-card {
+        grid-template-columns: 1fr;
+        text-align: center;
+        gap: 8px;
+      }
+      canvas#heroBeeCanvas {
+        width: 118px;
+        height: 118px;
+      }
+      .hero-bee-halo {
+        width: 115px;
+        height: 115px;
+      }
+      .controls-row, .start-card .btn-row {
+        justify-content: center;
+      }
+      .progress-pill {
+        display: none;
+      }
+    }
+
+    @keyframes pulseGlow {
+      0%, 100% { transform: scale(0.95); opacity: 0.75; }
+      50% { transform: scale(1.08); opacity: 1; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <div class="game-stage" id="gameStage">
+      <canvas id="gameCanvas" aria-label="Weave Glass Beehives Game Canvas"></canvas>
+
+      <!-- Arcade HUD -->
+      <header class="hud" id="hud">
+        <div class="hud-group">
+          <div class="hud-pill" title="Remaining Lives">
+            <div>
+              <div class="hud-label">Lives</div>
+              <div class="lives-container" id="livesDisplay"></div>
+            </div>
+          </div>
+          <div class="hud-pill level-pill">
+            <div>
+              <div class="hud-label">Stage</div>
+              <div class="level-badge" id="levelDisplay">LVL 1</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="hud-pill progress-pill" title="Distance to Golden Beehive">
+          <div class="progress-header">
+            <span class="hud-label">To Hive</span>
+            <span class="hud-label" id="progressPct">0%</span>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" id="progressFill"></div>
+            <div class="progress-bee" id="progressBee">🐝</div>
+          </div>
+        </div>
+
+        <div class="hud-group">
+          <div class="hud-pill">
+            <div>
+              <div class="hud-label">Pollen</div>
+              <div class="hud-value" id="pollenDisplay">0</div>
+            </div>
+          </div>
+          <div class="hud-pill">
+            <div>
+              <div class="hud-label">Score</div>
+              <div class="hud-value" id="scoreDisplay">0</div>
+            </div>
+          </div>
+          <button class="hud-btn" id="soundBtn" type="button" title="Toggle Sound" aria-label="Toggle Sound">
+            <svg id="soundIconOn" viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></svg>
+            <svg id="soundIconOff" viewBox="0 0 24 24" style="display:none"><path d="M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51C20.63 14.91 21 13.5 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06c1.38-.31 2.63-.95 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z"/></svg>
+          </button>
+          <button class="hud-btn" id="pauseBtn" type="button" title="Pause Game (P)" aria-label="Pause Game">
+            <svg viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+          </button>
+        </div>
+      </header>
+
+      <!-- Level Intro Banner -->
+      <div class="level-banner" id="levelBanner">
+        <div class="level-banner-kicker" id="bannerKicker">LEVEL 1</div>
+        <div class="level-banner-name" id="bannerName">The Emerald Glassway</div>
+        <div class="level-banner-sub" id="bannerSub">Collect golden pollen &amp; weave safely to the beehive!</div>
+      </div>
+
+      <!-- Touch D-Pad -->
+      <div class="touch-pad" id="touchPad">
+        <div></div>
+        <button class="touch-btn" data-dir="up" type="button" aria-label="Fly Up">▲</button>
+        <div></div>
+        <button class="touch-btn" data-dir="left" type="button" aria-label="Fly Left">◀</button>
+        <div></div>
+        <button class="touch-btn" data-dir="right" type="button" aria-label="Fly Right">▶</button>
+        <div></div>
+        <button class="touch-btn" data-dir="down" type="button" aria-label="Fly Down">▼</button>
+        <div></div>
+      </div>
+
+      <!-- Start Screen -->
+      <section class="overlay active" id="startOverlay">
+        <div class="card start-card">
+          <div class="hero-bee-wrap">
+            <div class="hero-bee-halo"></div>
+            <canvas id="heroBeeCanvas" width="380" height="380"></canvas>
+          </div>
+          <div>
+            <div class="eyebrow">✨ Enchanted Forest Arcade</div>
+            <h1 class="game-title">Weave Glass Beehives</h1>
+            <div class="game-subtitle">The Lost Pollinator</div>
+            <p class="desc-text">
+              Guide a lost honeybee home through an enchanted twilight glass garden.
+              Weave through shifting crystal barriers, gather glowing golden pollen, and reach the sanctuary beehive!
+            </p>
+            <div class="controls-row">
+              <span class="key-chip"><span class="kbd">WASD</span> or <span class="kbd">Arrows</span> Fly</span>
+              <span class="key-chip"><span class="kbd">P</span> / <span class="kbd">Esc</span> Pause</span>
+              <span class="key-chip"><span class="kbd">R</span> Quick Restart</span>
+            </div>
+            <div class="btn-row">
+              <button class="btn btn-primary" id="startBtn" type="button">Start Adventure</button>
+              <div class="high-score-badge" id="menuHighScore">Best: 0</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Pause Overlay -->
+      <section class="overlay" id="pauseOverlay">
+        <div class="card">
+          <div class="eyebrow">⏸ Flight Paused</div>
+          <h2 class="modal-title">Resting on a Glow-Fern</h2>
+          <p class="desc-text">Catch your breath. The glass barriers wait in shimmering silence.</p>
+          <div class="btn-row">
+            <button class="btn btn-primary" id="resumeBtn" type="button">Resume Flight</button>
+            <button class="btn btn-secondary" id="pauseRestartBtn" type="button">Restart Level</button>
+            <button class="btn btn-secondary" id="pauseMenuBtn" type="button">Main Menu</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Level Complete Overlay -->
+      <section class="overlay" id="levelClearOverlay">
+        <div class="card">
+          <div class="eyebrow">🍯 Sanctuary Reached</div>
+          <h2 class="modal-title gold">Level 1 Complete!</h2>
+          <p class="desc-text">You navigated the Emerald Glassway! Deeper in the forest lies the Crystalline Thicket with swifter glass spires and narrower passages.</p>
+          <div class="stats-grid">
+            <div class="stat-box">
+              <div class="stat-label">Score</div>
+              <div class="stat-val" id="clearScore">0</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-label">Pollen</div>
+              <div class="stat-val" id="clearPollen">0</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-label">Life Bonus</div>
+              <div class="stat-val" id="clearLifeBonus">+0</div>
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="btn btn-primary" id="nextLevelBtn" type="button">Enter Level 2 →</button>
+            <button class="btn btn-secondary" id="clearMenuBtn" type="button">Main Menu</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Victory Overlay -->
+      <section class="overlay" id="victoryOverlay">
+        <div class="card">
+          <div class="eyebrow">👑 Queen's Golden Hive</div>
+          <h2 class="modal-title gold">Home at Last!</h2>
+          <p class="desc-text">
+            Marvelous flying, little pollinator! You wove past every enchanted glass barrier and returned the golden harvest safely to the Grand Beehive.
+          </p>
+          <div class="stats-grid">
+            <div class="stat-box">
+              <div class="stat-label">Final Score</div>
+              <div class="stat-val" id="vicScore">0</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-label">Total Pollen</div>
+              <div class="stat-val" id="vicPollen">0</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-label">Best Score</div>
+              <div class="stat-val" id="vicBest">0</div>
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="btn btn-primary" id="playAgainVicBtn" type="button">Play Again</button>
+            <button class="btn btn-secondary" id="vicMenuBtn" type="button">Main Menu</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Game Over Overlay -->
+      <section class="overlay" id="gameOverOverlay">
+        <div class="card">
+          <div class="eyebrow">💠 Shattered Wings</div>
+          <h2 class="modal-title coral">Lost in the Glass Garden</h2>
+          <p class="desc-text">The crystal barriers were fierce, but every great pollinator tries again!</p>
+          <div class="stats-grid">
+            <div class="stat-box">
+              <div class="stat-label">Score</div>
+              <div class="stat-val" id="goScore">0</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-label">Stage Reached</div>
+              <div class="stat-val" id="goLevel">Level 1</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-label">Pollen</div>
+              <div class="stat-val" id="goPollen">0</div>
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="btn btn-primary" id="retryBtn" type="button">Play Again</button>
+            <button class="btn btn-secondary" id="goMenuBtn" type="button">Main Menu</button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      // =========================================================================
+      // CONSTANTS & CONFIGURATION
+      // =========================================================================
+      const VIRTUAL_W = 1280;
+      const VIRTUAL_H = 720;
+      const STORAGE_KEY = 'weave_glass_beehives_best_v1';
+
+      const LEVEL_CONFIGS = {
+        1: {
+          id: 1,
+          name: 'The Emerald Glassway',
+          subtitle: 'Collect golden pollen & weave gently toward the hive!',
+          scrollSpeed: 190,
+          gateCount: 10,
+          gateSpacing: 365,
+          firstGateX: 840,
+          gapMin: 196,
+          gapMax: 222,
+          oscAmpMin: 48,
+          oscAmpMax: 84,
+          oscSpeedMin: 1.15,
+          oscSpeedMax: 1.65,
+          breatheAmp: 0,
+          hiveOffsetAfterLast: 430
+        },
+        2: {
+          id: 2,
+          name: 'The Crystalline Thicket',
+          subtitle: 'Swifter currents & narrower glass spires — stay sharp!',
+          scrollSpeed: 248,
+          gateCount: 14,
+          gateSpacing: 325,
+          firstGateX: 820,
+          gapMin: 144,
+          gapMax: 168,
+          oscAmpMin: 72,
+          oscAmpMax: 118,
+          oscSpeedMin: 1.75,
+          oscSpeedMax: 2.55,
+          breatheAmp: 10,
+          hiveOffsetAfterLast: 450
+        }
+      };
+
+      const STATE = {
+        MENU: 'menu',
+        PLAYING: 'playing',
+        PAUSED: 'paused',
+        LEVEL_CLEAR: 'level_clear',
+        HIVE_GLIDE: 'hive_glide',
+        VICTORY: 'victory',
+        GAME_OVER: 'game_over'
+      };
+
+      // =========================================================================
+      // DOM REFERENCES
+      // =========================================================================
+      const canvas = document.getElementById('gameCanvas');
+      const ctx = canvas.getContext('2d');
+      const heroCanvas = document.getElementById('heroBeeCanvas');
+      const heroCtx = heroCanvas.getContext('2d');
+
+      const hud = document.getElementById('hud');
+      const livesDisplay = document.getElementById('livesDisplay');
+      const levelDisplay = document.getElementById('levelDisplay');
+      const pollenDisplay = document.getElementById('pollenDisplay');
+      const scoreDisplay = document.getElementById('scoreDisplay');
+      const progressFill = document.getElementById('progressFill');
+      const progressBee = document.getElementById('progressBee');
+      const progressPct = document.getElementById('progressPct');
+      const touchPad = document.getElementById('touchPad');
+
+      const levelBanner = document.getElementById('levelBanner');
+      const bannerKicker = document.getElementById('bannerKicker');
+      const bannerName = document.getElementById('bannerName');
+      const bannerSub = document.getElementById('bannerSub');
+
+      const overlays = {
+        menu: document.getElementById('startOverlay'),
+        paused: document.getElementById('pauseOverlay'),
+        levelClear: document.getElementById('levelClearOverlay'),
+        victory: document.getElementById('victoryOverlay'),
+        gameOver: document.getElementById('gameOverOverlay')
+      };
+
+      const soundBtn = document.getElementById('soundBtn');
+      const soundIconOn = document.getElementById('soundIconOn');
+      const soundIconOff = document.getElementById('soundIconOff');
+      const pauseBtn = document.getElementById('pauseBtn');
+      const menuHighScore = document.getElementById('menuHighScore');
+
+      // =========================================================================
+      // WEB AUDIO SYNTHESIZER (NO EXTERNAL ASSETS)
+      // =========================================================================
+      class SoundEngine {
+        constructor() {
+          this.ctx = null;
+          this.muted = false;
+        }
+
+        init() {
+          if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) this.ctx = new AudioCtx();
+          }
+          if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume().catch(() => {});
+          }
+        }
+
+        toggleMute() {
+          this.muted = !this.muted;
+          soundIconOn.style.display = this.muted ? 'none' : 'block';
+          soundIconOff.style.display = this.muted ? 'block' : 'none';
+          return this.muted;
+        }
+
+        playPollen(combo = 0) {
+          if (this.muted) return;
+          this.init();
+          if (!this.ctx) return;
+
+          const now = this.ctx.currentTime;
+          const baseFreq = 580 + Math.min(combo, 10) * 42;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(baseFreq, now);
+          osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.48, now + 0.13);
+
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.linearRampToValueAtTime(0.11, now + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.24);
+        }
+
+        playGlassHit() {
+          if (this.muted) return;
+          this.init();
+          if (!this.ctx) return;
+
+          const now = this.ctx.currentTime;
+          [420, 610, 290].forEach((freq, idx) => {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = idx === 2 ? 'sawtooth' : 'triangle';
+            osc.frequency.setValueAtTime(freq, now);
+            osc.frequency.exponentialRampToValueAtTime(freq * 0.45, now + 0.22);
+            gain.gain.setValueAtTime(0.09, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.25);
+          });
+        }
+
+        playHiveReached() {
+          if (this.muted) return;
+          this.init();
+          if (!this.ctx) return;
+
+          const now = this.ctx.currentTime;
+          const notes = [523.25, 659.25, 783.99, 1046.5];
+          notes.forEach((freq, i) => {
+            const t = now + i * 0.085;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(freq, t);
+            gain.gain.setValueAtTime(0.001, t);
+            gain.gain.linearRampToValueAtTime(0.12, t + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.45);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(t);
+            osc.stop(t + 0.46);
+          });
+        }
+
+        playGameOver() {
+          if (this.muted) return;
+          this.init();
+          if (!this.ctx) return;
+
+          const now = this.ctx.currentTime;
+          const notes = [392, 349.23, 311.13, 261.63];
+          notes.forEach((freq, i) => {
+            const t = now + i * 0.13;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(freq, t);
+            gain.gain.setValueAtTime(0.1, t);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.34);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(t);
+            osc.stop(t + 0.36);
+          });
+        }
+      }
+
+      const sound = new SoundEngine();
+
+      // =========================================================================
+      // UTILITY & STORAGE
+      // =========================================================================
+      function clamp(val, min, max) {
+        return Math.max(min, Math.min(max, val));
+      }
+
+      function lerp(a, b, t) {
+        return a + (b - a) * t;
+      }
+
+      function randRange(min, max) {
+        return min + Math.random() * (max - min);
+      }
+
+      function loadBestScore() {
+        try {
+          return parseInt(localStorage.getItem(STORAGE_KEY) || '0', 10) || 0;
+        } catch {
+          return 0;
+        }
+      }
+
+      function saveBestScore(score) {
+        try {
+          const prev = loadBestScore();
+          if (score > prev) {
+            localStorage.setItem(STORAGE_KEY, String(score));
+            return score;
+          }
+          return prev;
+        } catch {
+          return score;
+        }
+      }
+
+      // =========================================================================
+      // GAME STATE
+      // =========================================================================
+      const keys = {
+        up: false,
+        down: false,
+        left: false,
+        right: false
+      };
+
+      const game = {
+        state: STATE.MENU,
+        level: 1,
+        score: 0,
+        pollenCount: 0,
+        combo: 0,
+        lives: 3,
+        maxLives: 3,
+        levelStartScore: 0,
+        levelStartPollen: 0,
+        levelStartLives: 3,
+        bestScore: loadBestScore(),
+        time: 0,
+        cameraX: 0,
+        courseLength: 4000,
+        shakeTimer: 0,
+        shakeIntensity: 0,
+        bannerTimer: 0,
+        hiveGlideTimer: 0,
+        bee: {
+          x: 240,
+          y: VIRTUAL_H * 0.5,
+          vx: 0,
+          vy: 0,
+          radius: 17, // forgiving arcade hitbox
+          tilt: 0,
+          wingPhase: 0,
+          invulnTimer: 0,
+          hurtTimer: 0,
+          happyTimer: 0,
+          blinkTimer: 2.5,
+          isBlinking: false
+        },
+        gates: [],
+        pollens: [],
+        hive: {
+          x: 4200,
+          y: 290,
+          swayPhase: 0,
+          reached: false
+        },
+        particles: [],
+        floatingTexts: [],
+        ambientMotes: [],
+        fireflies: [],
+        bgTreesFar: [],
+        bgTreesMid: [],
+        bgFerns: []
+      };
+
+      // =========================================================================
+      // PROCEDURAL FOREST ENVIRONMENT SETUP
+      // =========================================================================
+      function initScenery() {
+        game.ambientMotes = [];
+        for (let i = 0; i < 65; i++) {
+          game.ambientMotes.push({
+            x: Math.random() * VIRTUAL_W,
+            y: Math.random() * VIRTUAL_H,
+            r: randRange(1.4, 3.8),
+            vx: randRange(-18, -5),
+            vy: randRange(-14, 14),
+            phase: Math.random() * Math.PI * 2,
+            gold: Math.random() < 0.68
+          });
+        }
+
+        game.fireflies = [];
+        for (let i = 0; i < 24; i++) {
+          game.fireflies.push({
+            x: Math.random() * VIRTUAL_W,
+            y: randRange(90, VIRTUAL_H - 90),
+            r: randRange(2.5, 5),
+            phase: Math.random() * Math.PI * 2,
+            speed: randRange(0.7, 1.5),
+            cyan: Math.random() < 0.55
+          });
+        }
+
+        game.bgTreesFar = [];
+        for (let i = 0; i < 14; i++) {
+          game.bgTreesFar.push({
+            x: i * 165 + randRange(-25, 25),
+            width: randRange(52, 96),
+            lean: randRange(-24, 24),
+            branchY: randRange(130, 260)
+          });
+        }
+
+        game.bgTreesMid = [];
+        for (let i = 0; i < 11; i++) {
+          game.bgTreesMid.push({
+            x: i * 210 + randRange(-30, 30),
+            width: randRange(68, 118),
+            hasMushrooms: Math.random() < 0.65,
+            mushroomSide: Math.random() < 0.5 ? -1 : 1,
+            mushroomY: randRange(360, 560),
+            vineDrop: randRange(80, 210)
+          });
+        }
+
+        game.bgFerns = [];
+        for (let i = 0; i < 20; i++) {
+          game.bgFerns.push({
+            x: i * 95 + randRange(-15, 15),
+            height: randRange(65, 135),
+            fronds: Math.floor(randRange(4, 7)),
+            glowCap: Math.random() < 0.35
+          });
+        }
+      }
+
+      // =========================================================================
+      // LEVEL GENERATION
+      // =========================================================================
+      function setupLevel(levelNum, preserveScore = false) {
+        const cfg = LEVEL_CONFIGS[levelNum];
+        game.level = levelNum;
+        if (!preserveScore) {
+          game.score = 0;
+          game.pollenCount = 0;
+          game.lives = game.maxLives;
+        }
+        game.levelStartScore = game.score;
+        game.levelStartPollen = game.pollenCount;
+        game.levelStartLives = game.lives;
+        game.combo = 0;
+        game.cameraX = 0;
+        game.particles = [];
+        game.floatingTexts = [];
+        game.shakeTimer = 0;
+
+        game.bee.x = 220;
+        game.bee.y = VIRTUAL_H * 0.5;
+        game.bee.vx = 0;
+        game.bee.vy = 0;
+        game.bee.tilt = 0;
+        game.bee.invulnTimer = 1.0;
+        game.bee.hurtTimer = 0;
+        game.bee.happyTimer = 0;
+
+        // Build moving glass barrier gates
+        game.gates = [];
+        game.pollens = [];
+
+        const topMargin = 68;
+        const bottomMargin = 72;
+
+        let prevGapY = VIRTUAL_H * 0.5;
+
+        for (let i = 0; i < cfg.gateCount; i++) {
+          const x = cfg.firstGateX + i * cfg.gateSpacing;
+          const gapHeight = randRange(cfg.gapMin, cfg.gapMax);
+          const oscAmp = randRange(cfg.oscAmpMin, cfg.oscAmpMax);
+          const oscSpeed = randRange(cfg.oscSpeedMin, cfg.oscSpeedMax);
+          const oscPhase = i * 0.95 + randRange(-0.25, 0.25);
+
+          // Keep center comfortably within screen so full oscillation stays valid
+          const minCenter = topMargin + gapHeight * 0.5 + oscAmp + 10;
+          const maxCenter = VIRTUAL_H - bottomMargin - gapHeight * 0.5 - oscAmp - 10;
+          const safeMin = Math.min(minCenter, VIRTUAL_H * 0.5 - 30);
+          const safeMax = Math.max(maxCenter, VIRTUAL_H * 0.5 + 30);
+
+          const targetShift = randRange(-140, 140);
+          const baseGapY = clamp(prevGapY + targetShift, safeMin, safeMax);
+          prevGapY = baseGapY;
+
+          const gate = {
+            index: i,
+            x,
+            width: levelNum === 1 ? 74 : 80,
+            baseGapY,
+            gapHeight,
+            currentGapY: baseGapY,
+            currentGapH: gapHeight,
+            oscAmp: Math.min(oscAmp, (safeMax - safeMin) * 0.48 + 42),
+            oscSpeed,
+            oscPhase,
+            breatheAmp: cfg.breatheAmp,
+            passed: false
+          };
+          game.gates.push(gate);
+
+          // Golden pollen inside the moving gate (tracks gap center subtly!)
+          game.pollens.push({
+            x: x + gate.width * 0.5,
+            baseY: baseGapY,
+            y: baseGapY,
+            gateRef: gate,
+            radius: 13,
+            collected: false,
+            bobPhase: Math.random() * Math.PI * 2,
+            isRoyal: levelNum === 2 && i % 4 === 2
+          });
+
+          // Leading golden pollen trail between gates
+          if (i < cfg.gateCount - 1) {
+            const midX = x + cfg.gateSpacing * 0.52;
+            const midY = clamp(baseGapY + randRange(-60, 60), 140, VIRTUAL_H - 140);
+            const count = levelNum === 1 ? 2 : 1;
+            for (let p = 0; p < count; p++) {
+              game.pollens.push({
+                x: midX + (p - (count - 1) * 0.5) * 48,
+                baseY: midY + (p % 2 === 0 ? -12 : 14),
+                y: midY,
+                gateRef: null,
+                radius: 11.5,
+                collected: false,
+                bobPhase: Math.random() * Math.PI * 2,
+                isRoyal: false
+              });
+            }
+          }
+        }
+
+        // Introductory pollen cluster before the very first gate
+        for (let k = 0; k < 3; k++) {
+          game.pollens.push({
+            x: 470 + k * 75,
+            baseY: VIRTUAL_H * 0.5 + Math.sin(k * 1.1) * 44,
+            y: VIRTUAL_H * 0.5,
+            gateRef: null,
+            radius: 12,
+            collected: false,
+            bobPhase: k * 0.8,
+            isRoyal: false
+          });
+        }
+
+        const lastGate = game.gates[game.gates.length - 1];
+        const hiveX = lastGate.x + cfg.hiveOffsetAfterLast;
+        game.hive = {
+          x: hiveX,
+          y: VIRTUAL_H * 0.45,
+          swayPhase: 0,
+          reached: false
+        };
+        game.courseLength = hiveX - 240;
+
+        updateHUD();
+      }
+
+      // =========================================================================
+      // UI & OVERLAY HELPERS
+      // =========================================================================
+      function hideAllOverlays() {
+        Object.values(overlays).forEach((el) => el.classList.remove('active'));
+      }
+
+      function showOverlay(name) {
+        hideAllOverlays();
+        if (overlays[name]) {
+          overlays[name].classList.add('active');
+        }
+      }
+
+      function showLevelBanner(levelNum) {
+        const cfg = LEVEL_CONFIGS[levelNum];
+        bannerKicker.textContent = `LEVEL ${cfg.id} OF 2`;
+        bannerName.textContent = cfg.name;
+        bannerSub.textContent = cfg.subtitle;
+        levelBanner.classList.add('show');
+        game.bannerTimer = 3.0;
+      }
+
+      const hudCache = {
+        lives: -1,
+        level: -1,
+        pollen: -1,
+        score: -1,
+        pct: -1,
+        best: -1
+      };
+
+      function renderLives() {
+        livesDisplay.innerHTML = '';
+        for (let i = 0; i < game.maxLives; i++) {
+          const span = document.createElement('span');
+          span.className = 'life-icon' + (i >= game.lives ? ' lost' : '');
+          span.innerHTML = `<svg viewBox="0 0 24 24" width="100%" height="100%"><path fill="#ff6b8b" d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>`;
+          livesDisplay.appendChild(span);
+        }
+      }
+
+      function updateHUD(bumpScore = false) {
+        if (hudCache.lives !== game.lives) {
+          hudCache.lives = game.lives;
+          renderLives();
+        }
+        if (hudCache.level !== game.level) {
+          hudCache.level = game.level;
+          levelDisplay.textContent = `LVL ${game.level}`;
+        }
+        if (hudCache.pollen !== game.pollenCount) {
+          hudCache.pollen = game.pollenCount;
+          pollenDisplay.textContent = String(game.pollenCount);
+        }
+        if (hudCache.score !== game.score) {
+          hudCache.score = game.score;
+          scoreDisplay.textContent = String(game.score);
+        }
+        if (bumpScore) {
+          scoreDisplay.classList.remove('bump');
+          void scoreDisplay.offsetWidth;
+          scoreDisplay.classList.add('bump');
+        }
+        const pct = clamp((game.cameraX + game.bee.x - 220) / Math.max(1, game.courseLength), 0, 1);
+        const pctInt = Math.round(pct * 100);
+        if (hudCache.pct !== pctInt) {
+          hudCache.pct = pctInt;
+          progressFill.style.width = `${pctInt}%`;
+          progressBee.style.left = `${pctInt}%`;
+          progressPct.textContent = `${pctInt}%`;
+        }
+        if (hudCache.best !== game.bestScore) {
+          hudCache.best = game.bestScore;
+          menuHighScore.textContent = `Best: ${game.bestScore}`;
+        }
+      }
+
+      function spawnFloatingText(x, y, text, color = '#ffe57f') {
+        game.floatingTexts.push({
+          x,
+          y,
+          vy: -48,
+          text,
+          color,
+          life: 0.95,
+          maxLife: 0.95
+        });
+      }
+
+      function spawnParticles(x, y, count, options) {
+        for (let i = 0; i < count; i++) {
+          const angle = randRange(0, Math.PI * 2);
+          const speed = randRange(options.speedMin || 40, options.speedMax || 180);
+          game.particles.push({
+            x,
+            y,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed,
+            r: randRange(options.rMin || 2, options.rMax || 5.5),
+            color: options.colors[Math.floor(Math.random() * options.colors.length)],
+            life: randRange(options.lifeMin || 0.35, options.lifeMax || 0.8),
+            maxLife: options.lifeMax || 0.8,
+            gravity: options.gravity ?? 90,
+            shard: Boolean(options.shard),
+            rot: randRange(0, Math.PI * 2),
+            vRot: randRange(-6, 6)
+          });
+        }
+      }
+
+      // =========================================================================
+      // STATE TRANSITIONS
+      // =========================================================================
+      function startNewGame() {
+        sound.init();
+        setupLevel(1, false);
+        game.state = STATE.PLAYING;
+        hideAllOverlays();
+        hud.classList.add('visible');
+        touchPad.classList.add('active');
+        showLevelBanner(1);
+      }
+
+      function startLevel2() {
+        sound.init();
+        setupLevel(2, true);
+        game.state = STATE.PLAYING;
+        hideAllOverlays();
+        hud.classList.add('visible');
+        touchPad.classList.add('active');
+        showLevelBanner(2);
+      }
+
+      function togglePause() {
+        if (game.state === STATE.PLAYING) {
+          game.state = STATE.PAUSED;
+          showOverlay('paused');
+        } else if (game.state === STATE.PAUSED) {
+          game.state = STATE.PLAYING;
+          hideAllOverlays();
+        }
+      }
+
+      function returnToMenu() {
+        game.state = STATE.MENU;
+        hud.classList.remove('visible');
+        touchPad.classList.remove('active');
+        levelBanner.classList.remove('show');
+        showOverlay('menu');
+        updateHUD();
+      }
+
+      function triggerGameOver() {
+        game.state = STATE.GAME_OVER;
+        sound.playGameOver();
+        game.bestScore = saveBestScore(game.score);
+        document.getElementById('goScore').textContent = String(game.score);
+        document.getElementById('goLevel').textContent = `Level ${game.level}`;
+        document.getElementById('goPollen').textContent = String(game.pollenCount);
+        touchPad.classList.remove('active');
+        showOverlay('gameOver');
+      }
+
+      function triggerHiveArrival() {
+        if (game.hive.reached) return;
+        game.hive.reached = true;
+        game.state = STATE.HIVE_GLIDE;
+        game.hiveGlideTimer = 1.25;
+        sound.playHiveReached();
+
+        const worldHiveX = game.hive.x - game.cameraX;
+        spawnParticles(worldHiveX, game.hive.y + 42, 46, {
+          speedMin: 60,
+          speedMax: 240,
+          rMin: 3,
+          rMax: 7,
+          colors: ['#ffd15c', '#fff2a6', '#ffaa2b', '#6ef7ff'],
+          lifeMin: 0.6,
+          lifeMax: 1.2,
+          gravity: 50
+        });
+      }
+
+      function finishLevelTransition() {
+        const lifeBonus = game.lives * 250;
+        const stageBonus = game.level === 1 ? 300 : 500;
+        game.score += lifeBonus + stageBonus;
+        game.bestScore = saveBestScore(game.score);
+        updateHUD(true);
+        touchPad.classList.remove('active');
+
+        if (game.level === 1) {
+          document.getElementById('clearScore').textContent = String(game.score);
+          document.getElementById('clearPollen').textContent = String(game.pollenCount);
+          document.getElementById('clearLifeBonus').textContent = `+${lifeBonus}`;
+          game.state = STATE.LEVEL_CLEAR;
+          showOverlay('levelClear');
+        } else {
+          document.getElementById('vicScore').textContent = String(game.score);
+          document.getElementById('vicPollen').textContent = String(game.pollenCount);
+          document.getElementById('vicBest').textContent = String(game.bestScore);
+          game.state = STATE.VICTORY;
+          showOverlay('victory');
+        }
+      }
+
+      // =========================================================================
+      // UPDATE SIMULATION
+      // =========================================================================
+      function update(dt) {
+        game.time += dt;
+
+        // Banner countdown
+        if (game.bannerTimer > 0) {
+          game.bannerTimer -= dt;
+          if (game.bannerTimer <= 0) {
+            levelBanner.classList.remove('show');
+          }
+        }
+
+        // Screen shake
+        if (game.shakeTimer > 0) {
+          game.shakeTimer -= dt;
+        }
+
+        // Ambient forest motes & fireflies always animate softly
+        const bgScroll = game.state === STATE.PLAYING ? LEVEL_CONFIGS[game.level].scrollSpeed * 0.25 : 22;
+        for (const m of game.ambientMotes) {
+          m.x += (m.vx - bgScroll * 0.35) * dt;
+          m.y += (m.vy + Math.sin(game.time * 1.6 + m.phase) * 14) * dt;
+          if (m.x < -12) m.x = VIRTUAL_W + 12;
+          if (m.y < -12) m.y = VIRTUAL_H + 12;
+          if (m.y > VIRTUAL_H + 12) m.y = -12;
+        }
+        for (const f of game.fireflies) {
+          f.phase += f.speed * dt;
+          f.x -= bgScroll * 0.18 * dt;
+          f.x += Math.cos(f.phase * 0.8) * 14 * dt;
+          f.y += Math.sin(f.phase * 1.1) * 18 * dt;
+          if (f.x < -20) f.x = VIRTUAL_W + 20;
+        }
+
+        // Update particles & floating text
+        for (let i = game.particles.length - 1; i >= 0; i--) {
+          const p = game.particles[i];
+          p.life -= dt;
+          if (p.life <= 0) {
+            game.particles.splice(i, 1);
+            continue;
+          }
+          p.vy += p.gravity * dt;
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.rot += p.vRot * dt;
+        }
+
+        for (let i = game.floatingTexts.length - 1; i >= 0; i--) {
+          const ft = game.floatingTexts[i];
+          ft.life -= dt;
+          if (ft.life <= 0) {
+            game.floatingTexts.splice(i, 1);
+            continue;
+          }
+          ft.y += ft.vy * dt;
+        }
+
+        // Menu idle preview animation
+        if (game.state === STATE.MENU) {
+          game.cameraX += 38 * dt;
+          return;
+        }
+
+        if (game.state === STATE.PAUSED || game.state === STATE.LEVEL_CLEAR || game.state === STATE.VICTORY || game.state === STATE.GAME_OVER) {
+          return;
+        }
+
+        // Hive arrival glide animation
+        if (game.state === STATE.HIVE_GLIDE) {
+          game.hiveGlideTimer -= dt;
+          const targetX = game.hive.x - game.cameraX;
+          const targetY = game.hive.y + 44;
+          game.bee.x = lerp(game.bee.x, targetX, dt * 4.5);
+          game.bee.y = lerp(game.bee.y, targetY, dt * 4.5);
+          game.bee.wingPhase += dt * 48;
+          game.bee.tilt = lerp(game.bee.tilt, 0, dt * 6);
+          if (game.hiveGlideTimer <= 0) {
+            finishLevelTransition();
+          }
+          return;
+        }
+
+        // =======================================================================
+        // ACTIVE GAMEPLAY UPDATE
+        // =======================================================================
+        const cfg = LEVEL_CONFIGS[game.level];
+        const bee = game.bee;
+
+        // Blink & timers
+        bee.wingPhase += dt * 44;
+        if (bee.invulnTimer > 0) bee.invulnTimer -= dt;
+        if (bee.hurtTimer > 0) bee.hurtTimer -= dt;
+        if (bee.happyTimer > 0) bee.happyTimer -= dt;
+        bee.blinkTimer -= dt;
+        if (bee.blinkTimer <= 0) {
+          bee.isBlinking = !bee.isBlinking;
+          bee.blinkTimer = bee.isBlinking ? 0.12 : randRange(2.2, 4.4);
+        }
+
+        // Bee flight physics (Arrow keys + WASD)
+        const accelX = 1850;
+        const accelY = 2350;
+        const maxVx = 310;
+        const maxVy = 390;
+
+        let ix = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+        let iy = (keys.down ? 1 : 0) - (keys.up ? 1 : 0);
+        if (ix !== 0 && iy !== 0) {
+          const inv = 1 / Math.SQRT2;
+          ix *= inv;
+          iy *= inv;
+        }
+
+        if (ix !== 0) {
+          bee.vx += ix * accelX * dt;
+        } else {
+          bee.vx *= Math.pow(0.0018, dt);
+        }
+
+        if (iy !== 0) {
+          bee.vy += iy * accelY * dt;
+        } else {
+          bee.vy *= Math.pow(0.0012, dt);
+        }
+
+        bee.vx = clamp(bee.vx, -maxVx, maxVx);
+        bee.vy = clamp(bee.vy, -maxVy, maxVy);
+
+        bee.x += bee.vx * dt;
+        bee.y += bee.vy * dt;
+
+        // Keep bee inside playable vertical & horizontal window
+        const padXLeft = 72;
+        const padXRight = 980;
+        const padYTop = 58;
+        const padYBottom = VIRTUAL_H - 58;
+
+        if (bee.x < padXLeft) { bee.x = padXLeft; bee.vx = Math.max(0, bee.vx); }
+        if (bee.x > padXRight) { bee.x = padXRight; bee.vx = Math.min(0, bee.vx); }
+        if (bee.y < padYTop) { bee.y = padYTop; bee.vy = Math.max(0, bee.vy); }
+        if (bee.y > padYBottom) { bee.y = padYBottom; bee.vy = Math.min(0, bee.vy); }
+
+        const targetTilt = clamp(bee.vy * 0.00095 + bee.vx * 0.00025, -0.38, 0.38);
+        bee.tilt = lerp(bee.tilt, targetTilt, dt * 12);
+
+        // Subtle golden flight trail sparkles
+        if (Math.random() < 0.35) {
+          game.particles.push({
+            x: bee.x - 20,
+            y: bee.y + randRange(-6, 6),
+            vx: -cfg.scrollSpeed * 0.45 + randRange(-20, 10),
+            vy: randRange(-15, 15),
+            r: randRange(1.5, 3.2),
+            color: bee.invulnTimer > 0 ? '#7bf6ff' : '#ffe17d',
+            life: 0.38,
+            maxLife: 0.38,
+            gravity: -10,
+            shard: false,
+            rot: 0,
+            vRot: 0
+          });
+        }
+
+        // Advance camera toward destination hive
+        const hiveScreenX = game.hive.x - game.cameraX;
+        const speedMult = hiveScreenX < 1050 ? clamp((hiveScreenX - 420) / 630, 0.45, 1) : 1;
+        game.cameraX += cfg.scrollSpeed * speedMult * dt;
+
+        // Update moving glass gates & check collisions
+        const beeWorldX = game.cameraX + bee.x;
+        let hitBarrier = false;
+
+        for (const gate of game.gates) {
+          const osc = Math.sin(game.time * gate.oscSpeed + gate.oscPhase) * gate.oscAmp;
+          const breathe = gate.breatheAmp > 0 ? Math.sin(game.time * 2.1 + gate.oscPhase * 1.4) * gate.breatheAmp : 0;
+          const curGapH = Math.max(134, gate.gapHeight + breathe);
+          const curGapY = clamp(gate.baseGapY + osc, 64 + curGapH * 0.5, VIRTUAL_H - 68 - curGapH * 0.5);
+
+          gate.currentGapY = curGapY;
+          gate.currentGapH = curGapH;
+
+          const screenX = gate.x - game.cameraX;
+
+          // Award weave bonus cleanly when passing a gate
+          if (!gate.passed && screenX + gate.width < bee.x - bee.radius) {
+            gate.passed = true;
+            game.score += 50;
+            spawnFloatingText(bee.x, bee.y - 34, '+50 Weave!', '#8ff9ff');
+            updateHUD(true);
+          }
+
+          // Circle-vs-AABB collision for top & bottom glass pillars
+          const topPillarBottom = curGapY - curGapH * 0.5;
+          const bottomPillarTop = curGapY + curGapH * 0.5;
+
+          const hitTop = circleRectIntersect(bee.x, bee.y, bee.radius, screenX, 0, gate.width, topPillarBottom);
+          const hitBottom = circleRectIntersect(bee.x, bee.y, bee.radius, screenX, bottomPillarTop, gate.width, VIRTUAL_H - bottomPillarTop);
+
+          if (hitTop || hitBottom) {
+            hitBarrier = true;
+          }
+        }
+
+        if (hitBarrier && bee.invulnTimer <= 0) {
+          onBeeHitGlass();
+        }
+
+        // Update & collect golden pollen
+        for (const p of game.pollens) {
+          if (p.collected) continue;
+          if (p.gateRef) {
+            p.y = p.gateRef.currentGapY + Math.sin(game.time * 3 + p.bobPhase) * 6;
+          } else {
+            p.y = p.baseY + Math.sin(game.time * 2.6 + p.bobPhase) * 10;
+          }
+
+          const screenPx = p.x - game.cameraX;
+          const dx = bee.x - screenPx;
+          const dy = bee.y - p.y;
+          const dist = Math.hypot(dx, dy);
+
+          // Gentle magnetic attraction when very close
+          if (dist < 62 && dist > 1) {
+            p.x += (dx / dist) * 170 * dt;
+            p.baseY += (dy / dist) * 170 * dt;
+          }
+
+          if (dist < bee.radius + p.radius + 7) {
+            p.collected = true;
+            game.pollenCount += 1;
+            game.combo += 1;
+            const pts = (p.isRoyal ? 200 : 100) + Math.min(game.combo - 1, 6) * 20;
+            game.score += pts;
+            bee.happyTimer = 0.45;
+            sound.playPollen(game.combo);
+
+            spawnParticles(screenPx, p.y, 16, {
+              speedMin: 45,
+              speedMax: 165,
+              rMin: 2,
+              rMax: 5,
+              colors: ['#ffe885', '#ffd043', '#ffffff', '#ff9d2b'],
+              lifeMin: 0.35,
+              lifeMax: 0.7,
+              gravity: 30
+            });
+            spawnFloatingText(screenPx, p.y - 16, `+${pts}`, p.isRoyal ? '#fff49c' : '#ffd55a');
+            updateHUD(true);
+          }
+        }
+
+        // Update hive sway & check destination arrival
+        game.hive.swayPhase += dt * 1.4;
+        const hx = game.hive.x - game.cameraX;
+        const hy = game.hive.y + 42;
+        if (Math.hypot(bee.x - hx, bee.y - hy) < 76 || beeWorldX >= game.hive.x + 25) {
+          triggerHiveArrival();
+          return;
+        }
+
+        updateHUD(false);
+      }
+
+      function circleRectIntersect(cx, cy, cr, rx, ry, rw, rh) {
+        if (rw <= 0 || rh <= 0) return false;
+        const closestX = clamp(cx, rx, rx + rw);
+        const closestY = clamp(cy, ry, ry + rh);
+        const dx = cx - closestX;
+        const dy = cy - closestY;
+        return dx * dx + dy * dy < cr * cr;
+      }
+
+      function onBeeHitGlass() {
+        const bee = game.bee;
+        game.lives -= 1;
+        game.combo = 0;
+        bee.invulnTimer = 1.65;
+        bee.hurtTimer = 0.55;
+        game.shakeTimer = 0.32;
+        game.shakeIntensity = 9;
+        sound.playGlassHit();
+
+        // Nudge toward screen center vertically for safe recovery
+        bee.vy = (VIRTUAL_H * 0.5 - bee.y) * 1.8;
+        bee.vx = -150;
+
+        spawnParticles(bee.x, bee.y, 26, {
+          speedMin: 80,
+          speedMax: 260,
+          rMin: 3,
+          rMax: 7,
+          colors: ['#8efcff', '#44e8ff', '#ffffff', '#b8fcff'],
+          lifeMin: 0.4,
+          lifeMax: 0.85,
+          gravity: 210,
+          shard: true
+        });
+        spawnFloatingText(bee.x, bee.y - 28, 'Ouch!', '#ff8296');
+        updateHUD(false);
+
+        if (game.lives <= 0) {
+          triggerGameOver();
+        }
+      }
+
+      // =========================================================================
+      // RENDERING PIPELINE (HTML5 CANVAS)
+      // =========================================================================
+      function render() {
+        ctx.save();
+
+        // Screen shake offset
+        if (game.shakeTimer > 0) {
+          const mag = game.shakeIntensity * (game.shakeTimer / 0.32);
+          ctx.translate(randRange(-mag, mag), randRange(-mag, mag));
+        }
+
+        drawBackground();
+        drawGodRays();
+        drawParallaxTreesFar();
+        drawParallaxTreesMid();
+        drawAmbientMotesAndFireflies();
+
+        if (game.state !== STATE.MENU) {
+          drawGlassGates();
+          drawPollens();
+          drawDestinationHive();
+          drawBee(ctx, game.bee.x, game.bee.y, 1, game.bee, game.time);
+        } else {
+          // Subtle decorative background hive silhouette & glass glint in menu
+          drawMenuForestPreview();
+        }
+
+        drawParticles();
+        drawFloatingTexts();
+        drawForegroundVignette();
+
+        ctx.restore();
+      }
+
+      function drawBackground() {
+        const sky = ctx.createLinearGradient(0, 0, 0, VIRTUAL_H);
+        sky.addColorStop(0, '#041b25');
+        sky.addColorStop(0.38, '#083640');
+        sky.addColorStop(0.75, '#0b4b45');
+        sky.addColorStop(1, '#042524');
+        ctx.fillStyle = sky;
+        ctx.fillRect(0, 0, VIRTUAL_W, VIRTUAL_H);
+
+        // Mystic forest moon / sanctuary aura
+        const aura = ctx.createRadialGradient(VIRTUAL_W * 0.72, 170, 20, VIRTUAL_W * 0.72, 170, 420);
+        aura.addColorStop(0, 'rgba(135, 255, 238, 0.24)');
+        aura.addColorStop(0.35, 'rgba(38, 178, 175, 0.14)');
+        aura.addColorStop(1, 'rgba(4, 27, 37, 0)');
+        ctx.fillStyle = aura;
+        ctx.fillRect(0, 0, VIRTUAL_W, VIRTUAL_H);
+      }
+
+      function drawGodRays() {
+        ctx.save();
+        ctx.globalCompositeOperation = 'screen';
+        for (let i = 0; i < 5; i++) {
+          const baseX = 180 + i * 255 + Math.sin(game.time * 0.35 + i) * 28;
+          const grad = ctx.createLinearGradient(baseX, 0, baseX + 180, VIRTUAL_H);
+          grad.addColorStop(0, 'rgba(128, 255, 230, 0.11)');
+          grad.addColorStop(0.6, 'rgba(84, 224, 210, 0.04)');
+          grad.addColorStop(1, 'rgba(84, 224, 210, 0)');
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.moveTo(baseX - 35, 0);
+          ctx.lineTo(baseX + 75, 0);
+          ctx.lineTo(baseX + 270, VIRTUAL_H);
+          ctx.lineTo(baseX + 75, VIRTUAL_H);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      function drawParallaxTreesFar() {
+        const span = 14 * 165;
+        const offset = (game.cameraX * 0.18) % span;
+        ctx.fillStyle = '#052b34';
+
+        for (let pass = 0; pass < 2; pass++) {
+          for (const t of game.bgTreesFar) {
+            const x = t.x - offset + pass * span;
+            if (x < -160 || x > VIRTUAL_W + 160) continue;
+
+            ctx.beginPath();
+            ctx.moveTo(x - t.width * 0.6, VIRTUAL_H);
+            ctx.quadraticCurveTo(x + t.lean * 0.4, VIRTUAL_H * 0.5, x + t.lean - t.width * 0.25, 0);
+            ctx.lineTo(x + t.lean + t.width * 0.28, 0);
+            ctx.quadraticCurveTo(x + t.lean * 0.4 + t.width * 0.5, VIRTUAL_H * 0.5, x + t.width * 0.6, VIRTUAL_H);
+            ctx.closePath();
+            ctx.fill();
+          }
+        }
+      }
+
+      function drawParallaxTreesMid() {
+        const span = 11 * 210;
+        const offset = (game.cameraX * 0.38) % span;
+
+        for (let pass = 0; pass < 2; pass++) {
+          for (const t of game.bgTreesMid) {
+            const x = t.x - offset + pass * span;
+            if (x < -190 || x > VIRTUAL_W + 190) continue;
+
+            // Tree trunk silhouette
+            ctx.fillStyle = '#073539';
+            ctx.beginPath();
+            ctx.moveTo(x - t.width * 0.55, VIRTUAL_H);
+            ctx.quadraticCurveTo(x - t.width * 0.12, VIRTUAL_H * 0.48, x - t.width * 0.3, 0);
+            ctx.lineTo(x + t.width * 0.3, 0);
+            ctx.quadraticCurveTo(x + t.width * 0.18, VIRTUAL_H * 0.48, x + t.width * 0.58, VIRTUAL_H);
+            ctx.closePath();
+            ctx.fill();
+
+            // Hanging enchanted moss vines
+            ctx.strokeStyle = 'rgba(20, 108, 98, 0.55)';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            const sway = Math.sin(game.time * 1.3 + t.x) * 8;
+            ctx.moveTo(x + t.width * 0.25, 0);
+            ctx.quadraticCurveTo(x + t.width * 0.25 + sway, t.vineDrop * 0.55, x + t.width * 0.25 + sway * 1.4, t.vineDrop);
+            ctx.stroke();
+
+            // Bioluminescent shelf mushrooms
+            if (t.hasMushrooms) {
+              const mx = x + t.mushroomSide * (t.width * 0.34);
+              const my = t.mushroomY;
+              const mg = ctx.createRadialGradient(mx, my, 2, mx, my, 32);
+              mg.addColorStop(0, 'rgba(104, 255, 224, 0.52)');
+              mg.addColorStop(1, 'rgba(104, 255, 224, 0)');
+              ctx.fillStyle = mg;
+              ctx.beginPath();
+              ctx.arc(mx, my, 32, 0, Math.PI * 2);
+              ctx.fill();
+
+              ctx.fillStyle = '#5cf2d6';
+              ctx.beginPath();
+              ctx.ellipse(mx, my, 15, 6, t.mushroomSide * 0.15, Math.PI, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+        }
+
+        // Lush fern silhouettes along forest floor
+        const fernSpan = 20 * 95;
+        const fernOffset = (game.cameraX * 0.52) % fernSpan;
+        for (let pass = 0; pass < 2; pass++) {
+          for (const f of game.bgFerns) {
+            const x = f.x - fernOffset + pass * fernSpan;
+            if (x < -120 || x > VIRTUAL_W + 120) continue;
+
+            ctx.fillStyle = '#062b2c';
+            for (let k = 0; k < f.fronds; k++) {
+              const angle = -Math.PI * 0.85 + (k / (f.fronds - 1)) * Math.PI * 0.7;
+              const len = f.height * (0.75 + (k % 2) * 0.25);
+              const tipX = x + Math.cos(angle) * len;
+              const tipY = VIRTUAL_H + Math.sin(angle) * len;
+              ctx.beginPath();
+              ctx.moveTo(x - 6, VIRTUAL_H);
+              ctx.quadraticCurveTo(x + Math.cos(angle) * len * 0.5 - 10, VIRTUAL_H + Math.sin(angle) * len * 0.65, tipX, tipY);
+              ctx.quadraticCurveTo(x + Math.cos(angle) * len * 0.5 + 10, VIRTUAL_H + Math.sin(angle) * len * 0.65, x + 6, VIRTUAL_H);
+              ctx.fill();
+            }
+          }
+        }
+
+        // Soft glowing forest floor mist
+        const mist = ctx.createLinearGradient(0, VIRTUAL_H - 110, 0, VIRTUAL_H);
+        mist.addColorStop(0, 'rgba(20, 128, 122, 0)');
+        mist.addColorStop(1, 'rgba(22, 126, 118, 0.34)');
+        ctx.fillStyle = mist;
+        ctx.fillRect(0, VIRTUAL_H - 110, VIRTUAL_W, 110);
+      }
+
+      function drawAmbientMotesAndFireflies() {
+        for (const m of game.ambientMotes) {
+          const pulse = 0.55 + 0.45 * Math.sin(game.time * 2.5 + m.phase);
+          ctx.fillStyle = m.gold
+            ? `rgba(255, 217, 102, ${0.42 * pulse})`
+            : `rgba(125, 248, 255, ${0.35 * pulse})`;
+          ctx.beginPath();
+          ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        for (const f of game.fireflies) {
+          const alpha = 0.35 + 0.65 * Math.abs(Math.sin(f.phase * 1.4));
+          const rad = f.r * 5.2;
+          const grad = ctx.createRadialGradient(f.x, f.y, 0.5, f.x, f.y, rad);
+          if (f.cyan) {
+            grad.addColorStop(0, `rgba(190, 255, 255, ${alpha})`);
+            grad.addColorStop(0.4, `rgba(80, 240, 255, ${alpha * 0.45})`);
+            grad.addColorStop(1, 'rgba(80, 240, 255, 0)');
+          } else {
+            grad.addColorStop(0, `rgba(255, 245, 175, ${alpha})`);
+            grad.addColorStop(0.4, `rgba(255, 200, 75, ${alpha * 0.45})`);
+            grad.addColorStop(1, 'rgba(255, 200, 75, 0)');
+          }
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.arc(f.x, f.y, rad, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      function drawMenuForestPreview() {
+        // Subtle floating distant glass pillars in menu background for atmosphere
+        const demoX1 = 1040;
+        const gapY = VIRTUAL_H * 0.48 + Math.sin(game.time * 1.3) * 45;
+        drawSingleGlassPillar(demoX1, 0, 68, gapY - 105, true);
+        drawSingleGlassPillar(demoX1, gapY + 105, 68, VIRTUAL_H - (gapY + 105), false);
+      }
+
+      // =========================================================================
+      // TRANSPARENT GLASS BARRIERS WITH CYAN GLOWING EDGES
+      // =========================================================================
+      function drawGlassGates() {
+        for (const gate of game.gates) {
+          const sx = gate.x - game.cameraX;
+          if (sx + gate.width < -60 || sx > VIRTUAL_W + 60) continue;
+
+          const topH = gate.currentGapY - gate.currentGapH * 0.5;
+          const botY = gate.currentGapY + gate.currentGapH * 0.5;
+          const botH = VIRTUAL_H - botY;
+
+          drawSingleGlassPillar(sx, 0, gate.width, topH, true);
+          drawSingleGlassPillar(sx, botY, gate.width, botH, false);
+        }
+      }
+
+      function drawSingleGlassPillar(x, y, w, h, isTop) {
+        if (h <= 4) return;
+        const r = Math.min(18, w * 0.28);
+
+        ctx.save();
+
+        // Rounded glass path (rounded at the gap end)
+        ctx.beginPath();
+        if (isTop) {
+          ctx.moveTo(x, y);
+          ctx.lineTo(x + w, y);
+          ctx.lineTo(x + w, y + h - r);
+          ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+          ctx.lineTo(x + r, y + h);
+          ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+          ctx.closePath();
+        } else {
+          ctx.moveTo(x + r, y);
+          ctx.lineTo(x + w - r, y);
+          ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+          ctx.lineTo(x + w, y + h);
+          ctx.lineTo(x, y + h);
+          ctx.lineTo(x, y + r);
+          ctx.quadraticCurveTo(x, y, x + r, y);
+          ctx.closePath();
+        }
+
+        // Translucent crystal fill
+        const glassGrad = ctx.createLinearGradient(x, y, x + w, y);
+        glassGrad.addColorStop(0, 'rgba(104, 245, 255, 0.24)');
+        glassGrad.addColorStop(0.28, 'rgba(175, 252, 255, 0.11)');
+        glassGrad.addColorStop(0.7, 'rgba(72, 212, 238, 0.08)');
+        glassGrad.addColorStop(1, 'rgba(116, 248, 255, 0.26)');
+        ctx.fillStyle = glassGrad;
+        ctx.fill();
+
+        // Clip interior specular reflections & prism facets
+        ctx.save();
+        ctx.clip();
+
+        // Diagonal glossy glass shine bands
+        ctx.fillStyle = 'rgba(225, 255, 255, 0.14)';
+        for (let sy = y - 60; sy < y + h + 80; sy += 95) {
+          ctx.beginPath();
+          ctx.moveTo(x - 10, sy + 24);
+          ctx.lineTo(x + w + 10, sy - 24);
+          ctx.lineTo(x + w + 10, sy - 4);
+          ctx.lineTo(x - 10, sy + 44);
+          ctx.closePath();
+          ctx.fill();
+        }
+
+        // Subtle inner left vertical highlight strip
+        ctx.fillStyle = 'rgba(220, 255, 255, 0.18)';
+        ctx.fillRect(x + 7, y, 5, h);
+
+        // Glowing end-cap crystal gem tint
+        const capY = isTop ? y + h - 22 : y;
+        const capGrad = ctx.createLinearGradient(x, capY, x, capY + 22);
+        if (isTop) {
+          capGrad.addColorStop(0, 'rgba(84, 244, 255, 0)');
+          capGrad.addColorStop(1, 'rgba(128, 252, 255, 0.36)');
+        } else {
+          capGrad.addColorStop(0, 'rgba(128, 252, 255, 0.36)');
+          capGrad.addColorStop(1, 'rgba(84, 244, 255, 0)');
+        }
+        ctx.fillStyle = capGrad;
+        ctx.fillRect(x, capY, w, 22);
+
+        ctx.restore();
+
+        // Multi-pass cyan neon glowing edge (fast, crisp 60fps glow)
+        ctx.strokeStyle = 'rgba(70, 238, 255, 0.22)';
+        ctx.lineWidth = 8;
+        ctx.stroke();
+
+        ctx.strokeStyle = 'rgba(105, 248, 255, 0.55)';
+        ctx.lineWidth = 3.5;
+        ctx.stroke();
+
+        ctx.strokeStyle = '#d4feff';
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+
+        // Glowing cyan crystal rune diamond on the gap edge for crisp readability
+        const gemX = x + w * 0.5;
+        const gemY = isTop ? y + h - 12 : y + 12;
+        ctx.fillStyle = '#d8ffff';
+        ctx.beginPath();
+        ctx.moveTo(gemX, gemY - 6);
+        ctx.lineTo(gemX + 6, gemY);
+        ctx.lineTo(gemX, gemY + 6);
+        ctx.lineTo(gemX - 6, gemY);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.restore();
+      }
+
+      // =========================================================================
+      // GOLDEN POLLEN COLLECTIBLES
+      // =========================================================================
+      function drawPollens() {
+        for (const p of game.pollens) {
+          if (p.collected) continue;
+          const sx = p.x - game.cameraX;
+          if (sx < -40 || sx > VIRTUAL_W + 40) continue;
+
+          const pulse = 1 + 0.12 * Math.sin(game.time * 5 + p.bobPhase);
+          const r = p.radius * pulse;
+
+          // Outer warm golden aura
+          const glowR = r * (p.isRoyal ? 3.2 : 2.6);
+          const aura = ctx.createRadialGradient(sx, p.y, 1, sx, p.y, glowR);
+          aura.addColorStop(0, p.isRoyal ? 'rgba(255, 250, 185, 0.95)' : 'rgba(255, 232, 128, 0.85)');
+          aura.addColorStop(0.45, p.isRoyal ? 'rgba(255, 195, 48, 0.42)' : 'rgba(255, 196, 52, 0.34)');
+          aura.addColorStop(1, 'rgba(255, 180, 30, 0)');
+          ctx.fillStyle = aura;
+          ctx.beginPath();
+          ctx.arc(sx, p.y, glowR, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Rotating star-petal shimmer
+          ctx.save();
+          ctx.translate(sx, p.y);
+          ctx.rotate(game.time * 1.8 + p.bobPhase);
+          ctx.fillStyle = 'rgba(255, 248, 196, 0.72)';
+          for (let k = 0; k < 4; k++) {
+            ctx.rotate(Math.PI / 2);
+            ctx.beginPath();
+            ctx.ellipse(0, -r * 0.95, 2.3, r * 0.52, 0, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+
+          // Luminous pollen core
+          const core = ctx.createRadialGradient(sx - r * 0.28, p.y - r * 0.28, 1, sx, p.y, r);
+          core.addColorStop(0, '#ffffff');
+          core.addColorStop(0.4, '#ffe478');
+          core.addColorStop(1, p.isRoyal ? '#ff9914' : '#f0a619');
+          ctx.fillStyle = core;
+          ctx.beginPath();
+          ctx.arc(sx, p.y, r * 0.78, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      // =========================================================================
+      // GLOWING GOLDEN BEEHIVE DESTINATION
+      // =========================================================================
+      function drawDestinationHive() {
+        const hx = game.hive.x - game.cameraX;
+        if (hx < -220 || hx > VIRTUAL_W + 220) return;
+
+        const sway = Math.sin(game.hive.swayPhase) * 4;
+        const hy = game.hive.y;
+
+        ctx.save();
+
+        // Enchanted overhead branch supporting the hive
+        ctx.strokeStyle = '#072d2f';
+        ctx.lineWidth = 22;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(hx - 140, 20);
+        ctx.quadraticCurveTo(hx - 15, 78, hx + 155, 42);
+        ctx.stroke();
+
+        // Radiant sanctuary golden halo
+        const halo = ctx.createRadialGradient(hx + sway, hy + 38, 15, hx + sway, hy + 38, 185);
+        halo.addColorStop(0, 'rgba(255, 232, 125, 0.55)');
+        halo.addColorStop(0.45, 'rgba(255, 185, 52, 0.24)');
+        halo.addColorStop(1, 'rgba(255, 170, 30, 0)');
+        ctx.fillStyle = halo;
+        ctx.beginPath();
+        ctx.arc(hx + sway, hy + 38, 185, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.translate(hx + sway, hy);
+
+        // Hive stem connecting to branch
+        ctx.fillStyle = '#8b5114';
+        ctx.fillRect(-10, -195, 20, 140);
+
+        // Layered scalloped golden hive tiers
+        const tiers = [
+          { y: -38, rx: 46, ry: 20, c1: '#ffe67d', c2: '#e28f17' },
+          { y: -12, rx: 64, ry: 24, c1: '#ffec8e', c2: '#ea991b' },
+          { y: 18, rx: 74, ry: 26, c1: '#fff09d', c2: '#ee9f1e' },
+          { y: 48, rx: 66, ry: 24, c1: '#ffe67d', c2: '#dd8a15' },
+          { y: 76, rx: 48, ry: 20, c1: '#ffd966', c2: '#ca7610' },
+          { y: 98, rx: 28, ry: 14, c1: '#ffca4b', c2: '#b3610c' }
+        ];
+
+        for (const t of tiers) {
+          const tg = ctx.createLinearGradient(-t.rx, t.y - t.ry, t.rx, t.y + t.ry);
+          tg.addColorStop(0, t.c1);
+          tg.addColorStop(0.55, '#f6b329');
+          tg.addColorStop(1, t.c2);
+          ctx.fillStyle = tg;
+          ctx.strokeStyle = 'rgba(255, 248, 195, 0.65)';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.ellipse(0, t.y, t.rx, t.ry, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        }
+
+        // Dripping golden honey highlight
+        ctx.fillStyle = '#fff3ad';
+        ctx.beginPath();
+        ctx.arc(-32, 34, 6, 0, Math.PI * 2);
+        ctx.arc(36, 22, 5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Warm glowing arched doorway
+        const doorGlow = ctx.createRadialGradient(0, 46, 4, 0, 46, 36);
+        doorGlow.addColorStop(0, '#fff9d6');
+        doorGlow.addColorStop(0.5, '#ffbe3d');
+        doorGlow.addColorStop(1, '#5d2b02');
+        ctx.fillStyle = doorGlow;
+        ctx.beginPath();
+        ctx.arc(0, 48, 22, Math.PI, Math.PI * 2);
+        ctx.lineTo(22, 68);
+        ctx.quadraticCurveTo(0, 74, -22, 68);
+        ctx.closePath();
+        ctx.fill();
+
+        // Orbiting sanctuary sparkles
+        for (let s = 0; s < 5; s++) {
+          const ang = game.time * 1.6 + (s / 5) * Math.PI * 2;
+          const sx = Math.cos(ang) * 92;
+          const sy = 36 + Math.sin(ang * 1.5) * 44;
+          ctx.fillStyle = 'rgba(255, 248, 175, 0.85)';
+          ctx.beginPath();
+          ctx.arc(sx, sy, 3.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        ctx.restore();
+      }
+
+      // =========================================================================
+      // CUTE ANIMATED HONEYBEE ARTWORK
+      // =========================================================================
+      function drawBee(targetCtx, x, y, scale, beeState, time) {
+        targetCtx.save();
+        targetCtx.translate(x, y);
+        targetCtx.scale(scale, scale);
+        targetCtx.rotate(beeState.tilt || 0);
+
+        // Protective invulnerability bubble after hit
+        if (beeState.invulnTimer > 0 && game.state === STATE.PLAYING) {
+          const flash = Math.sin(time * 28) > 0 ? 0.55 : 0.95;
+          targetCtx.globalAlpha = flash;
+          const shield = targetCtx.createRadialGradient(0, 0, 14, 0, 0, 38);
+          shield.addColorStop(0, 'rgba(110, 248, 255, 0)');
+          shield.addColorStop(0.75, 'rgba(110, 248, 255, 0.25)');
+          shield.addColorStop(1, 'rgba(145, 252, 255, 0.65)');
+          targetCtx.fillStyle = shield;
+          targetCtx.beginPath();
+          targetCtx.arc(0, 0, 38, 0, Math.PI * 2);
+          targetCtx.fill();
+        }
+
+        // Warm subtle aura around bee
+        const aura = targetCtx.createRadialGradient(0, 0, 6, 0, 0, 42);
+        aura.addColorStop(0, 'rgba(255, 224, 110, 0.28)');
+        aura.addColorStop(1, 'rgba(255, 200, 60, 0)');
+        targetCtx.fillStyle = aura;
+        targetCtx.beginPath();
+        targetCtx.arc(0, 0, 42, 0, Math.PI * 2);
+        targetCtx.fill();
+
+        // Back translucent fluttering wing
+        const wingFlap = Math.sin(beeState.wingPhase);
+        const wingAngleBack = -0.55 + wingFlap * 0.42;
+        const wingAngleFront = -0.35 - wingFlap * 0.48;
+
+        drawWing(targetCtx, -3, -12, wingAngleBack, 0.72);
+
+        // Cute stinger at back
+        targetCtx.fillStyle = '#3b2110';
+        targetCtx.beginPath();
+        targetCtx.moveTo(-25, 2);
+        targetCtx.lineTo(-34, 4);
+        targetCtx.lineTo(-24, 8);
+        targetCtx.closePath();
+        targetCtx.fill();
+
+        // Tiny tucked feet
+        targetCtx.strokeStyle = '#3b2110';
+        targetCtx.lineWidth = 2.4;
+        targetCtx.lineCap = 'round';
+        [-6, 3].forEach((lx) => {
+          targetCtx.beginPath();
+          targetCtx.moveTo(lx, 15);
+          targetCtx.quadraticCurveTo(lx - 3, 22, lx - 8, 22);
+          targetCtx.stroke();
+        });
+
+        // Fuzzy rounded body
+        const bodyGrad = targetCtx.createRadialGradient(4, -6, 3, 0, 0, 28);
+        bodyGrad.addColorStop(0, '#ffe878');
+        bodyGrad.addColorStop(0.55, '#ffc433');
+        bodyGrad.addColorStop(1, '#e68e12');
+
+        targetCtx.save();
+        targetCtx.beginPath();
+        targetCtx.ellipse(-2, 2, 24, 18, 0, 0, Math.PI * 2);
+        targetCtx.fillStyle = bodyGrad;
+        targetCtx.fill();
+
+        // Clip stripes cleanly onto the bee body
+        targetCtx.clip();
+        targetCtx.fillStyle = '#3b2010';
+        targetCtx.fillRect(-19, -20, 7.5, 44);
+        targetCtx.fillRect(-6, -20, 7.5, 44);
+        targetCtx.restore();
+
+        // Soft rim outline around body
+        targetCtx.strokeStyle = '#5c3114';
+        targetCtx.lineWidth = 1.8;
+        targetCtx.beginPath();
+        targetCtx.ellipse(-2, 2, 24, 18, 0, 0, Math.PI * 2);
+        targetCtx.stroke();
+
+        // Cute head
+        const headGrad = targetCtx.createRadialGradient(16, -5, 2, 15, 0, 16);
+        headGrad.addColorStop(0, '#ffeb88');
+        headGrad.addColorStop(0.7, '#ffbe32');
+        headGrad.addColorStop(1, '#de8712');
+        targetCtx.fillStyle = headGrad;
+        targetCtx.beginPath();
+        targetCtx.arc(15, 0, 14, 0, Math.PI * 2);
+        targetCtx.fill();
+        targetCtx.stroke();
+
+        // Bobbing antennae
+        const antBob = Math.sin(time * 9) * 2.2;
+        targetCtx.strokeStyle = '#3b2010';
+        targetCtx.lineWidth = 2.2;
+        targetCtx.beginPath();
+        targetCtx.moveTo(18, -11);
+        targetCtx.quadraticCurveTo(22, -23, 28, -24 + antBob);
+        targetCtx.stroke();
+        targetCtx.beginPath();
+        targetCtx.moveTo(12, -12);
+        targetCtx.quadraticCurveTo(13, -24, 18, -26 - antBob * 0.6);
+        targetCtx.stroke();
+
+        targetCtx.fillStyle = '#ffd65c';
+        targetCtx.beginPath();
+        targetCtx.arc(28, -24 + antBob, 2.8, 0, Math.PI * 2);
+        targetCtx.arc(18, -26 - antBob * 0.6, 2.8, 0, Math.PI * 2);
+        targetCtx.fill();
+
+        // Rosy cheek blush
+        targetCtx.fillStyle = 'rgba(255, 118, 134, 0.52)';
+        targetCtx.beginPath();
+        targetCtx.ellipse(17, 6, 4.2, 2.6, 0, 0, Math.PI * 2);
+        targetCtx.fill();
+
+        // Expressive eye (normal, blink, happy, or hurt)
+        if (beeState.hurtTimer > 0) {
+          targetCtx.strokeStyle = '#2d1608';
+          targetCtx.lineWidth = 2.3;
+          targetCtx.beginPath();
+          targetCtx.moveTo(18, -5);
+          targetCtx.lineTo(24, 1);
+          targetCtx.moveTo(24, -5);
+          targetCtx.lineTo(18, 1);
+          targetCtx.stroke();
+        } else if (beeState.isBlinking) {
+          targetCtx.strokeStyle = '#2d1608';
+          targetCtx.lineWidth = 2.3;
+          targetCtx.beginPath();
+          targetCtx.moveTo(17, -2);
+          targetCtx.lineTo(25, -2);
+          targetCtx.stroke();
+        } else if (beeState.happyTimer > 0) {
+          targetCtx.strokeStyle = '#2d1608';
+          targetCtx.lineWidth = 2.4;
+          targetCtx.beginPath();
+          targetCtx.arc(21, 0, 4.5, Math.PI * 1.1, Math.PI * 1.9);
+          targetCtx.stroke();
+        } else {
+          targetCtx.fillStyle = '#241207';
+          targetCtx.beginPath();
+          targetCtx.arc(21, -2, 4.7, 0, Math.PI * 2);
+          targetCtx.fill();
+          targetCtx.fillStyle = '#ffffff';
+          targetCtx.beginPath();
+          targetCtx.arc(22.5, -3.5, 1.8, 0, Math.PI * 2);
+          targetCtx.fill();
+        }
+
+        // Cute smile
+        targetCtx.strokeStyle = '#3b2010';
+        targetCtx.lineWidth = 1.8;
+        targetCtx.beginPath();
+        targetCtx.arc(22, 4, 3.8, 0.15, Math.PI * 0.78);
+        targetCtx.stroke();
+
+        // Front iridescent fluttering wing
+        drawWing(targetCtx, -7, -10, wingAngleFront, 0.92);
+
+        targetCtx.restore();
+      }
+
+      function drawWing(targetCtx, wx, wy, angle, alpha) {
+        targetCtx.save();
+        targetCtx.translate(wx, wy);
+        targetCtx.rotate(angle);
+        targetCtx.globalAlpha *= alpha;
+
+        const wGrad = targetCtx.createLinearGradient(0, -24, 0, 2);
+        wGrad.addColorStop(0, 'rgba(235, 253, 255, 0.88)');
+        wGrad.addColorStop(0.5, 'rgba(155, 245, 255, 0.56)');
+        wGrad.addColorStop(1, 'rgba(195, 255, 248, 0.3)');
+
+        targetCtx.fillStyle = wGrad;
+        targetCtx.strokeStyle = 'rgba(205, 252, 255, 0.85)';
+        targetCtx.lineWidth = 1.4;
+        targetCtx.beginPath();
+        targetCtx.ellipse(-5, -13, 10, 16, -0.32, 0, Math.PI * 2);
+        targetCtx.fill();
+        targetCtx.stroke();
+
+        targetCtx.restore();
+      }
+
+      function drawParticles() {
+        for (const p of game.particles) {
+          const alpha = clamp(p.life / p.maxLife, 0, 1);
+          ctx.save();
+          ctx.globalAlpha = alpha;
+          ctx.translate(p.x, p.y);
+          ctx.fillStyle = p.color;
+          if (p.shard) {
+            ctx.rotate(p.rot);
+            ctx.beginPath();
+            ctx.moveTo(0, -p.r);
+            ctx.lineTo(p.r * 0.85, p.r * 0.65);
+            ctx.lineTo(-p.r * 0.75, p.r * 0.85);
+            ctx.closePath();
+            ctx.fill();
+          } else {
+            ctx.beginPath();
+            ctx.arc(0, 0, p.r, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+      }
+
+      function drawFloatingTexts() {
+        ctx.save();
+        ctx.textAlign = 'center';
+        ctx.font = '700 20px "Fredoka", sans-serif';
+        for (const ft of game.floatingTexts) {
+          const alpha = clamp(ft.life / ft.maxLife, 0, 1);
+          ctx.globalAlpha = alpha;
+          ctx.fillStyle = 'rgba(0, 20, 26, 0.65)';
+          ctx.fillText(ft.text, ft.x + 1.5, ft.y + 1.5);
+          ctx.fillStyle = ft.color;
+          ctx.fillText(ft.text, ft.x, ft.y);
+        }
+        ctx.restore();
+      }
+
+      function drawForegroundVignette() {
+        const vig = ctx.createRadialGradient(
+          VIRTUAL_W * 0.5, VIRTUAL_H * 0.5, VIRTUAL_W * 0.34,
+          VIRTUAL_W * 0.5, VIRTUAL_H * 0.5, VIRTUAL_W * 0.68
+        );
+        vig.addColorStop(0, 'rgba(0, 0, 0, 0)');
+        vig.addColorStop(1, 'rgba(1, 14, 18, 0.42)');
+        ctx.fillStyle = vig;
+        ctx.fillRect(0, 0, VIRTUAL_W, VIRTUAL_H);
+      }
+
+      // =========================================================================
+      // START SCREEN HERO BEE ARTWORK
+      // =========================================================================
+      function renderHeroBee() {
+        if (game.state !== STATE.MENU) return;
+        heroCtx.clearRect(0, 0, heroCanvas.width, heroCanvas.height);
+
+        const t = game.time;
+        const bobY = Math.sin(t * 2.5) * 14;
+        const bobX = Math.cos(t * 1.4) * 6;
+
+        // Orbiting pollen particles around hero bee
+        for (let i = 0; i < 6; i++) {
+          const a = t * 1.1 + (i / 6) * Math.PI * 2;
+          const px = 190 + Math.cos(a) * (105 + (i % 2) * 20);
+          const py = 190 + Math.sin(a * 1.2) * 78;
+          const g = heroCtx.createRadialGradient(px, py, 1, px, py, 13);
+          g.addColorStop(0, 'rgba(255, 248, 186, 0.95)');
+          g.addColorStop(0.5, 'rgba(255, 204, 62, 0.35)');
+          g.addColorStop(1, 'rgba(255, 204, 62, 0)');
+          heroCtx.fillStyle = g;
+          heroCtx.beginPath();
+          heroCtx.arc(px, py, 13, 0, Math.PI * 2);
+          heroCtx.fill();
+        }
+
+        const heroState = {
+          tilt: Math.sin(t * 2.1) * 0.08,
+          wingPhase: t * 42,
+          invulnTimer: 0,
+          hurtTimer: 0,
+          happyTimer: (Math.sin(t * 0.9) > 0.72) ? 0.2 : 0,
+          isBlinking: Math.sin(t * 1.3) > 0.97
+        };
+
+        drawBee(heroCtx, 190 + bobX, 196 + bobY, 3.1, heroState, t);
+      }
+
+      // =========================================================================
+      // CANVAS DPI & RESIZE
+      // =========================================================================
+      function resizeCanvas() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = VIRTUAL_W * dpr;
+        canvas.height = VIRTUAL_H * dpr;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      // =========================================================================
+      // INPUT LISTENERS
+      // =========================================================================
+      function setKey(code, pressed) {
+        switch (code) {
+          case 'ArrowUp':
+          case 'KeyW':
+            keys.up = pressed;
+            return true;
+          case 'ArrowDown':
+          case 'KeyS':
+            keys.down = pressed;
+            return true;
+          case 'ArrowLeft':
+          case 'KeyA':
+            keys.left = pressed;
+            return true;
+          case 'ArrowRight':
+          case 'KeyD':
+            keys.right = pressed;
+            return true;
+          default:
+            return false;
+        }
+      }
+
+      function restartCurrentLevel() {
+        game.score = game.levelStartScore;
+        game.pollenCount = game.levelStartPollen;
+        game.lives = game.levelStartLives;
+        setupLevel(game.level, true);
+        game.state = STATE.PLAYING;
+        hideAllOverlays();
+        showLevelBanner(game.level);
+      }
+
+      window.addEventListener('keydown', (e) => {
+        if (setKey(e.code, true)) {
+          e.preventDefault();
+          return;
+        }
+
+        if (e.code === 'KeyP' || e.code === 'Escape') {
+          if (game.state === STATE.PLAYING || game.state === STATE.PAUSED) {
+            e.preventDefault();
+            togglePause();
+          }
+        } else if (e.code === 'KeyR') {
+          if (game.state === STATE.PLAYING || game.state === STATE.PAUSED || game.state === STATE.GAME_OVER) {
+            e.preventDefault();
+            if (game.state === STATE.GAME_OVER) {
+              startNewGame();
+            } else {
+              restartCurrentLevel();
+            }
+          }
+        } else if (e.code === 'Space' || e.code === 'Enter') {
+          if (game.state === STATE.MENU) {
+            e.preventDefault();
+            startNewGame();
+          } else if (game.state === STATE.LEVEL_CLEAR) {
+            e.preventDefault();
+            startLevel2();
+          }
+        }
+      });
+
+      window.addEventListener('keyup', (e) => {
+        setKey(e.code, false);
+      });
+
+      window.addEventListener('blur', () => {
+        keys.up = keys.down = keys.left = keys.right = false;
+      });
+
+      // Touch D-Pad bindings
+      document.querySelectorAll('.touch-btn').forEach((btn) => {
+        const dir = btn.dataset.dir;
+        const down = (e) => { e.preventDefault(); keys[dir] = true; sound.init(); };
+        const up = (e) => { e.preventDefault(); keys[dir] = false; };
+        btn.addEventListener('pointerdown', down);
+        btn.addEventListener('pointerup', up);
+        btn.addEventListener('pointercancel', up);
+        btn.addEventListener('pointerleave', up);
+      });
+
+      // Button bindings
+      document.getElementById('startBtn').addEventListener('click', startNewGame);
+      document.getElementById('resumeBtn').addEventListener('click', togglePause);
+      document.getElementById('pauseRestartBtn').addEventListener('click', restartCurrentLevel);
+      document.getElementById('pauseMenuBtn').addEventListener('click', returnToMenu);
+      document.getElementById('nextLevelBtn').addEventListener('click', startLevel2);
+      document.getElementById('clearMenuBtn').addEventListener('click', returnToMenu);
+      document.getElementById('playAgainVicBtn').addEventListener('click', startNewGame);
+      document.getElementById('vicMenuBtn').addEventListener('click', returnToMenu);
+      document.getElementById('retryBtn').addEventListener('click', startNewGame);
+      document.getElementById('goMenuBtn').addEventListener('click', returnToMenu);
+      pauseBtn.addEventListener('click', togglePause);
+      soundBtn.addEventListener('click', () => {
+        sound.init();
+        sound.toggleMute();
+      });
+
+      window.addEventListener('resize', resizeCanvas);
+
+      // =========================================================================
+      // MAIN LOOP
+      // =========================================================================
+      let lastTimestamp = 0;
+      function loop(timestamp) {
+        if (!lastTimestamp) lastTimestamp = timestamp;
+        const dt = Math.min((timestamp - lastTimestamp) / 1000, 0.05);
+        lastTimestamp = timestamp;
+
+        update(dt);
+        render();
+        renderHeroBee();
+
+        requestAnimationFrame(loop);
+      }
+
+      // Initialize
+      resizeCanvas();
+      initScenery();
+      updateHUD();
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>
